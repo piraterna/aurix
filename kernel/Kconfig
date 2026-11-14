@@ -26,4 +26,14 @@ config KCONSOLE
     help
     Enables and compiles flanterm (https://github.com/mintsuki/flanterm) into the kernel kprintf
 
+menu "Testing"
+
+config COMPILE_TESTS
+    bool "Compile and run kernel tests"
+    default false
+    help
+    Compile and run the in-kernel test suite during startup.
+
+endmenu
+
 endmenu

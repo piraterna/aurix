@@ -28,19 +28,15 @@
 
 #define PAGE_SIZE 0x1000
 
-extern uint64_t bitmap_pages;
 extern uint64_t used_pages;
 extern uint64_t usable_pages;
 
 void pmm_init(void);
+void pmm_finish_init(void);
 void pmm_reclaim_bootparms(void);
 
 void *palloc(size_t pages);
 void pfree(void *ptr, size_t pages);
-
-void pmm_ref_inc(uintptr_t phys, size_t pages);
-void pmm_ref_dec(uintptr_t phys, size_t pages);
-uint32_t pmm_refcount(uintptr_t phys);
 
 uint64_t pmm_free_pages(void);
 uint64_t pmm_used_pages(void);

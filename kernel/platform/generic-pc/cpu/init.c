@@ -58,6 +58,7 @@ static void cpu_enable_sse(void)
 
 static void cpu_enable_avx(void)
 {
+	uint32_t eax, ebx, ecx, edx;
 	struct cpuid *info = &(cpu_get_current()->cpuid);
 
 	if (!info->ecx_bits.avx) {
@@ -78,15 +79,9 @@ static void cpu_enable_avx(void)
 					 "popq %%rdx\n"
 					 "popq %%rcx\n"
 					 "popq %%rax" ::: "memory");
-}
 
-static void cpu_enable_avx512(void)
-{
-	uint32_t eax, ebx, ecx, edx;
-
-	struct cpuid *info = &(cpu_get_current()->cpuid);
-
-    if (!info->ecx_bits.avx || !info->ecx_bits.rdrand) {
+	// AVX-512
+	if (!info->ecx_bits.rdrand) {
         return;
     }
 
@@ -179,7 +174,6 @@ void cpu_init()
 	// enable CPU features
 	cpu_enable_sse();
 	cpu_enable_avx();
-	cpu_enable_avx512();
 }
 
 struct cpu *cpu_get_current()

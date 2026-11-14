@@ -27,18 +27,19 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <stddef.h>
+#include <aurix/sys/spinlock.h>
 
 pagetable *create_pagemap(void);
 void destroy_pagemap(pagetable *pm);
 
 bool paging_init(void);
 
-void map_page(pagetable *pm, uintptr_t virt, uintptr_t phys, uint64_t flags);
-void map_pages(pagetable *pm, uintptr_t virt, uintptr_t phys, size_t size,
+bool map_page(pagetable *pm, uintptr_t virt, uintptr_t phys, uint64_t flags);
+bool map_pages(pagetable *pm, uintptr_t virt, uintptr_t phys, size_t size,
 			   uint64_t flags);
 
-void unmap_page(pagetable *pm, uintptr_t virt);
-void unmap_pages(pagetable *pm, uintptr_t virt, size_t size);
+bool unmap_page(pagetable *pm, uintptr_t virt);
+bool unmap_pages(pagetable *pm, uintptr_t virt, size_t size);
 
 #ifndef VPM_MIN_ADDR
 #define VPM_MIN_ADDR 0x1000
@@ -65,6 +66,8 @@ typedef struct vregion {
 	uint64_t start;
 	uint64_t pages;
 	uint64_t flags;
+	uint64_t phys;
+	bool owns_phys;
 	struct vregion *next;
 	struct vregion *prev;
 } vregion_t;
@@ -73,6 +76,7 @@ typedef struct vctx {
 	vregion_t *root;
 	pagetable *pagemap;
 	uint64_t start;
+	spinlock_t lock;
 } vctx_t;
 
 vctx_t *vinit(pagetable *pm, uint64_t start);

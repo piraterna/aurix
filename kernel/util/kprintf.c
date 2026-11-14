@@ -252,6 +252,7 @@ extern void _e_kcon_puts(char str[], size_t len);
 
 static void kcon_sink_write(log_sink_t *sink, const char *buf, size_t len)
 {
+	(void)sink;
 	_e_kcon_puts((char *)buf, len);
 }
 

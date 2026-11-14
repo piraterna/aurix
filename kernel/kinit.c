@@ -38,6 +38,9 @@
 #include <platform/time/time.h>
 
 #include <aurix.h>
+#ifdef CONFIG_COMPILE_TESTS
+#include <test/test.h>
+#endif
 
 struct aurix_parameters *boot_params = NULL;
 uintptr_t hhdm_offset = 0;
@@ -145,7 +148,8 @@ void _start(struct aurix_parameters *params)
 	cpu_early_init();
 
 	pmm_init();
-	paging_init();
+	if (!paging_init())
+		kpanicf(NULL, "Failed to initialize virtual memory");
 
 	acpi_init((void *)boot_params->rsdp_addr);
 	smbios_init((void *)boot_params->smbios_addr);
@@ -158,6 +162,10 @@ void _start(struct aurix_parameters *params)
 
 	// we don't need it now
 	pmm_reclaim_bootparms();
+
+#ifdef CONFIG_COMPILE_TESTS
+	kernel_tests_run();
+#endif
 
 	uint64_t ms = get_ms();
 	success("Kernel boot complete in %u.%03u seconds\n",
