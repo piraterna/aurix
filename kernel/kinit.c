@@ -33,6 +33,7 @@
 #include <smbios/smbios.h>
 
 #include <mm/pmm.h>
+#include <mm/heap.h>
 
 #include <platform/time/pit.h>
 #include <platform/time/time.h>
@@ -44,6 +45,7 @@
 
 struct aurix_parameters *boot_params = NULL;
 uintptr_t hhdm_offset = 0;
+vctx_t *kvctx = NULL;
 
 #if CONFIG_KCONSOLE == 1
 #include <flanterm.h>
@@ -148,8 +150,13 @@ void _start(struct aurix_parameters *params)
 	cpu_early_init();
 
 	pmm_init();
-	if (!paging_init())
-		kpanicf(NULL, "Failed to initialize virtual memory");
+	paging_init();
+
+	kvctx = vinit(NULL, 0xffff900000000000ULL);
+	if (!kvctx)
+		kpanicf(NULL, "Failed to initialize kernel heap context");
+
+	heap_init(kvctx);
 
 	acpi_init((void *)boot_params->rsdp_addr);
 	smbios_init((void *)boot_params->smbios_addr);
