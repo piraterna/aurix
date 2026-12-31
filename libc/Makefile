@@ -25,7 +25,11 @@ all:
 .PHONY: install
 install:
 	@printf "  INSTALL mlibc\n"
-	@cp -r $(ROOT_DIR)/libc/mlibc-sysroot/* $(SYSROOT_DIR)/
+	@if [ -d "$(ROOT_DIR)/libc/mlibc-sysroot" ]; then \
+		cp -r "$(ROOT_DIR)/libc/mlibc-sysroot/"* "$(SYSROOT_DIR)/"; \
+	else \
+		printf "  WARNING mlibc sysroot not found, skipping\n" >&2; \
+	fi
 
 .PHONY: distclean
 distclean:

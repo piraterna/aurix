@@ -1,0 +1,264 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+TOOLCHAIN_CONFIG="$ROOT_DIR/.toolchain"
+MENUCONFIG=1
+RESET=0
+PREFIX_SET=0
+DIR_SET=0
+CC_SET=0
+AS_SET=0
+CXX_SET=0
+LD_SET=0
+AR_SET=0
+OBJCOPY_SET=0
+STRIP_SET=0
+TOOLCHAIN_PREFIX=""
+TOOLCHAIN_DIR=""
+AURIX_CC=""
+AURIX_AS=""
+AURIX_CXX=""
+AURIX_LD=""
+AURIX_AR=""
+AURIX_OBJCOPY=""
+AURIX_STRIP=""
+
+usage() {
+    cat <<'EOF'
+Usage: ./configure [options]
+
+Configure AurixOS toolchain settings and open menuconfig by default.
+The settings are saved in .toolchain and reused by future make commands.
+
+Toolchain options:
+  --toolchain PREFIX       Set a prefix, or use "host" for gcc/ld/ar/objcopy tools
+  --toolchain-prefix PREFIX
+                           Set the compiler/tool prefix, e.g. x86_64-elf-
+  --toolchain-dir DIR      Add DIR to PATH for the selected toolchain
+  --cc COMMAND             Set the C compiler directly, e.g. gcc or /opt/bin/gcc
+  --as COMMAND             Set the assembler directly
+  --cxx COMMAND            Set the C++ compiler directly
+  --ld COMMAND             Set the linker directly
+  --ar COMMAND             Set the archiver directly
+  --objcopy COMMAND        Set objcopy directly
+  --strip COMMAND          Set strip directly
+
+Other options:
+  --reset                  Reset to the default $(ARCH)-aurix- toolchain
+  --no-menuconfig          Save settings without opening menuconfig
+  -h, --help               Show this help
+
+Examples:
+  ./configure
+  ./configure --toolchain x86_64-elf-
+  ./configure --toolchain host
+  ./configure --toolchain-prefix "" --cc gcc --as gcc --ld ld --ar ar
+  ./configure --toolchain-dir /opt/x86_64-elf/bin --toolchain x86_64-elf-
+EOF
+}
+
+need_value() {
+    if [[ $# -lt 2 ]]; then
+        printf 'error: %s requires a value\n' "$1" >&2
+        exit 2
+    fi
+}
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --toolchain)
+            need_value "$@"
+            TOOLCHAIN_PREFIX=$2
+            PREFIX_SET=1
+            shift 2
+            ;;
+        --toolchain=*)
+            TOOLCHAIN_PREFIX=${1#*=}
+            PREFIX_SET=1
+            shift
+            ;;
+        --toolchain-prefix)
+            need_value "$@"
+            TOOLCHAIN_PREFIX=$2
+            PREFIX_SET=1
+            shift 2
+            ;;
+        --toolchain-prefix=*)
+            TOOLCHAIN_PREFIX=${1#*=}
+            PREFIX_SET=1
+            shift
+            ;;
+        --toolchain-dir)
+            need_value "$@"
+            TOOLCHAIN_DIR=$2
+            DIR_SET=1
+            shift 2
+            ;;
+        --toolchain-dir=*)
+            TOOLCHAIN_DIR=${1#*=}
+            DIR_SET=1
+            shift
+            ;;
+        --cc)
+            need_value "$@"
+            AURIX_CC=$2
+            CC_SET=1
+            shift 2
+            ;;
+        --cc=*)
+            AURIX_CC=${1#*=}
+            CC_SET=1
+            shift
+            ;;
+        --as)
+            need_value "$@"
+            AURIX_AS=$2
+            AS_SET=1
+            shift 2
+            ;;
+        --as=*)
+            AURIX_AS=${1#*=}
+            AS_SET=1
+            shift
+            ;;
+        --cxx)
+            need_value "$@"
+            AURIX_CXX=$2
+            CXX_SET=1
+            shift 2
+            ;;
+        --cxx=*)
+            AURIX_CXX=${1#*=}
+            CXX_SET=1
+            shift
+            ;;
+        --ld)
+            need_value "$@"
+            AURIX_LD=$2
+            LD_SET=1
+            shift 2
+            ;;
+        --ld=*)
+            AURIX_LD=${1#*=}
+            LD_SET=1
+            shift
+            ;;
+        --ar)
+            need_value "$@"
+            AURIX_AR=$2
+            AR_SET=1
+            shift 2
+            ;;
+        --ar=*)
+            AURIX_AR=${1#*=}
+            AR_SET=1
+            shift
+            ;;
+        --objcopy)
+            need_value "$@"
+            AURIX_OBJCOPY=$2
+            OBJCOPY_SET=1
+            shift 2
+            ;;
+        --objcopy=*)
+            AURIX_OBJCOPY=${1#*=}
+            OBJCOPY_SET=1
+            shift
+            ;;
+        --strip)
+            need_value "$@"
+            AURIX_STRIP=$2
+            STRIP_SET=1
+            shift 2
+            ;;
+        --strip=*)
+            AURIX_STRIP=${1#*=}
+            STRIP_SET=1
+            shift
+            ;;
+        --reset)
+            RESET=1
+            shift
+            ;;
+        --no-menuconfig)
+            MENUCONFIG=0
+            shift
+            ;;
+        -h|--help)
+            usage
+            exit 0
+            ;;
+        *)
+            printf 'error: unknown option: %s\n' "$1" >&2
+            usage >&2
+            exit 2
+            ;;
+    esac
+done
+
+if [[ $RESET -eq 1 ]]; then
+    TOOLCHAIN_PREFIX='$(ARCH)-aurix-'
+    PREFIX_SET=1
+    DIR_SET=0
+    CC_SET=0
+    AS_SET=0
+    CXX_SET=0
+    LD_SET=0
+    AR_SET=0
+    OBJCOPY_SET=0
+    STRIP_SET=0
+fi
+
+if [[ $PREFIX_SET -eq 0 && $DIR_SET -eq 0 && $CC_SET -eq 0 && $AS_SET -eq 0 && \
+      $CXX_SET -eq 0 && $LD_SET -eq 0 && $AR_SET -eq 0 && $OBJCOPY_SET -eq 0 && \
+      $STRIP_SET -eq 0 && $RESET -eq 0 ]]; then
+    if [[ -f $TOOLCHAIN_CONFIG ]]; then
+        printf 'Using existing %s\n' "$TOOLCHAIN_CONFIG"
+    else
+        TOOLCHAIN_PREFIX='$(ARCH)-aurix-'
+        PREFIX_SET=1
+    fi
+fi
+
+if [[ $PREFIX_SET -eq 1 || $DIR_SET -eq 1 || $CC_SET -eq 1 || $AS_SET -eq 1 || \
+      $CXX_SET -eq 1 || $LD_SET -eq 1 || $AR_SET -eq 1 || $OBJCOPY_SET -eq 1 || \
+      $STRIP_SET -eq 1 || $RESET -eq 1 ]]; then
+    {
+        printf '# Generated by ./configure; edit with ./configure options.\n'
+        if [[ $PREFIX_SET -eq 1 ]]; then
+            printf 'TOOLCHAIN_PREFIX := %s\n' "$TOOLCHAIN_PREFIX"
+        fi
+        if [[ $DIR_SET -eq 1 ]]; then
+            printf 'TOOLCHAIN_DIR := %s\n' "$TOOLCHAIN_DIR"
+        fi
+        if [[ $CC_SET -eq 1 ]]; then
+            printf 'AURIX_CC := %s\n' "$AURIX_CC"
+        fi
+        if [[ $AS_SET -eq 1 ]]; then
+            printf 'AURIX_AS := %s\n' "$AURIX_AS"
+        fi
+        if [[ $CXX_SET -eq 1 ]]; then
+            printf 'AURIX_CXX := %s\n' "$AURIX_CXX"
+        fi
+        if [[ $LD_SET -eq 1 ]]; then
+            printf 'AURIX_LD := %s\n' "$AURIX_LD"
+        fi
+        if [[ $AR_SET -eq 1 ]]; then
+            printf 'AURIX_AR := %s\n' "$AURIX_AR"
+        fi
+        if [[ $OBJCOPY_SET -eq 1 ]]; then
+            printf 'AURIX_OBJCOPY := %s\n' "$AURIX_OBJCOPY"
+        fi
+        if [[ $STRIP_SET -eq 1 ]]; then
+            printf 'AURIX_STRIP := %s\n' "$AURIX_STRIP"
+        fi
+    } > "$TOOLCHAIN_CONFIG"
+    printf 'Saved toolchain settings in %s\n' "$TOOLCHAIN_CONFIG"
+fi
+
+if [[ $MENUCONFIG -eq 1 ]]; then
+    printf 'Opening menuconfig...\n'
+    cd "$ROOT_DIR"
+    make menuconfig
+fi

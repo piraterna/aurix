@@ -40,10 +40,10 @@ DEFINES += __$(ARCH)__
 
 KERNEL_NASM := nasm
 
-KERNEL_AS      := $(ARCH)-aurix-gcc
-KERNEL_CC      := $(ARCH)-aurix-gcc
-KERNEL_LD      := $(ARCH)-aurix-ld
-KERNEL_OBJCOPY := $(ARCH)-aurix-objcopy
+KERNEL_AS      := $(AURIX_AS)
+KERNEL_CC      := $(AURIX_CC)
+KERNEL_LD      := $(AURIX_LD)
+KERNEL_OBJCOPY := $(AURIX_OBJCOPY)
 
 KERNEL_ASFLAGS := $(foreach d, $(INCLUDE_DIRS), -I$d) \
 				$(foreach d, $(DEFINES), -D$d)

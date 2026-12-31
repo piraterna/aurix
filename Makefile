@@ -44,8 +44,48 @@ export ROOT_DIR := $(dir $(abspath $(lastword $(MAKEFILE_LIST))))
 
 ROOT_DIR_NOSLASH := $(patsubst %/,%,$(ROOT_DIR))
 
+-include $(ROOT_DIR)/.toolchain
+
 export TOOLCHAIN_DIR ?= $(ROOT_DIR)/libc/toolchain/usr/bin
-ifneq (,$(wildcard $(TOOLCHAIN_DIR)/$(ARCH)-aurix-gcc))
+export TOOLCHAIN_PREFIX ?= $(ARCH)-aurix
+TOOLCHAIN_PREFIX_NODASH := $(patsubst %-,%,$(TOOLCHAIN_PREFIX))
+
+ifeq ($(TOOLCHAIN_PREFIX_NODASH),host)
+export AURIX_CC ?= gcc
+export AURIX_AS ?= gcc
+export AURIX_CXX ?= g++
+export AURIX_LD ?= ld
+export AURIX_AR ?= ar
+export AURIX_OBJCOPY ?= objcopy
+export AURIX_STRIP ?= strip
+export BOOT_CC ?= gcc
+export BOOT_LD ?= ld
+export BOOT_OBJCOPY ?= objcopy
+else ifeq ($(TOOLCHAIN_PREFIX_NODASH),)
+export AURIX_CC ?= gcc
+export AURIX_AS ?= gcc
+export AURIX_CXX ?= g++
+export AURIX_LD ?= ld
+export AURIX_AR ?= ar
+export AURIX_OBJCOPY ?= objcopy
+export AURIX_STRIP ?= strip
+export BOOT_CC ?= gcc
+export BOOT_LD ?= ld
+export BOOT_OBJCOPY ?= objcopy
+else
+export AURIX_CC ?= $(TOOLCHAIN_PREFIX_NODASH)-gcc
+export AURIX_AS ?= $(TOOLCHAIN_PREFIX_NODASH)-gcc
+export AURIX_CXX ?= $(TOOLCHAIN_PREFIX_NODASH)-g++
+export AURIX_LD ?= $(TOOLCHAIN_PREFIX_NODASH)-ld
+export AURIX_AR ?= $(TOOLCHAIN_PREFIX_NODASH)-ar
+export AURIX_OBJCOPY ?= $(TOOLCHAIN_PREFIX_NODASH)-objcopy
+export AURIX_STRIP ?= $(TOOLCHAIN_PREFIX_NODASH)-strip
+export BOOT_CC ?= $(ARCH)-elf-gcc
+export BOOT_LD ?= $(ARCH)-elf-ld
+export BOOT_OBJCOPY ?= $(ARCH)-elf-objcopy
+endif
+
+ifneq (,$(wildcard $(TOOLCHAIN_DIR)/$(notdir $(AURIX_CC))))
 export PATH := $(TOOLCHAIN_DIR):$(PATH)
 endif
 
@@ -74,10 +114,13 @@ HOST_OS := $(shell uname -s 2>/dev/null || printf "Unknown")
 QEMU_ACCEL_DEFAULT := tcg,thread=multi,tb-size=1024
 
 ifeq ($(HOST_OS),Linux)
-# Do a check for Asahi Linux (can't bother to make kvm run on asahi)
-NOT_ASAHI := $(shell grep 'Asahi' /etc/fedora-release)
-ifeq ($(NOT_ASAHI), )
+# Asahi Linux cannot reliably use KVM in QEMU.
+ASAHI_LINUX := $(shell grep -s 'Asahi' /etc/fedora-release 2>/dev/null)
+KVM_AVAILABLE := $(shell test -r /dev/kvm && test -w /dev/kvm && printf yes)
+ifeq ($(ASAHI_LINUX),)
+ifneq ($(KVM_AVAILABLE),)
 QEMU_ACCEL_DEFAULT := kvm
+endif
 endif
 else ifeq ($(HOST_OS),Darwin)
 QEMU_ACCEL_DEFAULT := hvf
@@ -143,8 +186,8 @@ endif
 # Check if toolchain exists
 #
 
-ifeq (, $(shell which $(ARCH)-aurix-gcc))
-$(error Aurix toolchain not found.)
+ifeq (, $(shell command -v $(firstword $(AURIX_CC))))
+$(error Aurix compiler not found: $(firstword $(AURIX_CC)))
 endif
 
 ##
@@ -152,7 +195,7 @@ endif
 #
 
 .PHONY: all
-all: genconfig boot kernel apps
+all: genconfig boot kernel
 	@:
 
 .PHONY: boot
@@ -179,22 +222,21 @@ apps:
 	@$(MAKE) -C $(APPS_DIR)
 
 .PHONY: install
-install: boot kernel apps
+install: boot kernel
 	@printf ">>> Building sysroot...\n"
 	@mkdir -p $(SYSROOT_DIR)
 ifneq (,$(filter $(ARCH),i686 x86_64))
-	@$(MAKE) -C boot install PLATFORM=pc-bios
+	@$(MAKE) -C boot install PLATFORM=pc-bios BOOT_ROOT=$(ROOT_DIR)/boot
 else
-	@$(MAKE) -C boot install
+	@$(MAKE) -C boot install BOOT_ROOT=$(ROOT_DIR)/boot
 endif
 ifneq (,$(filter $(ARCH),i686 x86_64 arm32 aarch64))
 ifeq ($(NOUEFI),n)
-	@$(MAKE) -C boot install PLATFORM=uefi
+	@$(MAKE) -C boot install PLATFORM=uefi BOOT_ROOT=$(ROOT_DIR)/boot
 endif
 endif
 	@$(MAKE) -C kernel install
 #	@$(MAKE) -C $(MODULE_DIR) install
-	@$(MAKE) -C $(APPS_DIR) install
 	@$(MAKE) -C libc install
 
 .PHONY: livecd

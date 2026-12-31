@@ -20,6 +20,7 @@ Brewfile.lock.json
 
 uefi_nvram.json
 .config*
+.toolchain
 
 initrd/**/bin
 

@@ -21,8 +21,8 @@ ARCH_COMMON := x86
 INCLUDE_DIRS += include/arch/$(ARCH)
 
 BOOT_AS := nasm
-BOOT_CC := $(ARCH)-elf-gcc
-BOOT_LD := $(ARCH)-elf-ld
+BOOT_CC ?= $(ARCH)-elf-gcc
+BOOT_LD ?= $(ARCH)-elf-ld
 
 BOOT_ASFLAGS := $(ASFLAGS) \
 				$(foreach d, $(INCLUDE_DIRS), -I$d)
