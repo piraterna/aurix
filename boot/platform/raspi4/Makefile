@@ -24,9 +24,9 @@ INCLUDE_DIRS += $(BOOT_ROOT)/include \
 				$(BOOT_ROOT)/include/platform/$(PLATFORM)
 
 BOOT_AS := $(ARCH)-elf-gcc
-BOOT_CC := $(ARCH)-elf-gcc
-BOOT_LD := $(ARCH)-elf-ld
-BOOT_OBJCOPY := $(ARCH)-elf-objcopy
+BOOT_CC ?= $(ARCH)-elf-gcc
+BOOT_LD ?= $(ARCH)-elf-ld
+BOOT_OBJCOPY ?= $(ARCH)-elf-objcopy
 
 BOOT_ASFLAGS := $(ASFLAGS) \
 				$(foreach d, $(INCLUDE_DIRS), -I$d)

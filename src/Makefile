@@ -28,11 +28,11 @@ export APP_INSTALL_DIR := $(SYSROOT_DIR)/Apps
 
 export AURIX_TARGET ?= $(ARCH)-aurix
 
-export APP_AS := $(AURIX_TARGET)-gcc
-export APP_CC := $(AURIX_TARGET)-gcc
-export APP_LD := $(APP_CC)
-export APP_AR := $(AURIX_TARGET)-ar
-export APP_OBJCOPY := $(AURIX_TARGET)-objcopy
+export APP_AS := $(AURIX_AS)
+export APP_CC := $(AURIX_CC)
+export APP_LD := $(AURIX_LD)
+export APP_AR := $(AURIX_AR)
+export APP_OBJCOPY := $(AURIX_OBJCOPY)
 
 export APP_CFLAGS := -Wall -Wextra -I$(abspath include)
 export APP_LDFLAGS :=
