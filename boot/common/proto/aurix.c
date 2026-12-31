@@ -410,24 +410,24 @@ void aurix_load(char *kernel_path)
 			  parameters.modules[i].filename, parameters.modules[i].addr, parameters.modules[i].size);
 	}
 
-	for (uint32_t i = 0; i < parameters.module_count; i++) {
-		for (uint32_t j = 0; j < parameters.module_count - i; j++) {
-			if (parameters.modules[i].addr > parameters.modules[i + 1].addr) {
-				debug("swap 0x%x/0x%x\n", i, parameters.module_count);
-				debug("%llx > %llx\n", parameters.modules[i].addr, parameters.modules[i + 1].addr);
-
-				uint8_t *tmp_addr = parameters.modules[i + 1].addr;
-				size_t tmp_size = parameters.modules[i + 1].size;
+	for (uint32_t i = 0; i + 1 < parameters.module_count; i++) {
+		for (uint32_t j = i + 1; j < parameters.module_count; j++) {
+			if (parameters.modules[i].addr > parameters.modules[j].addr) {
+				uint8_t *tmp_addr = parameters.modules[j].addr;
+				size_t tmp_size = parameters.modules[j].size;
 				char tmp_filename[32];
-				strncpy(&tmp_filename[0], &(parameters.modules[i + 1].filename[0]), 32);
+				strncpy(&tmp_filename[0], &parameters.modules[j].filename[0],
+						32);
 
-				parameters.modules[i + 1].addr = parameters.modules[i].addr;
-				parameters.modules[i + 1].size = parameters.modules[i].size;
-				strncpy(&(parameters.modules[i + 1].filename[0]), &(parameters.modules[i].filename[0]), 32);
+				parameters.modules[j].addr = parameters.modules[i].addr;
+				parameters.modules[j].size = parameters.modules[i].size;
+				strncpy(&parameters.modules[j].filename[0],
+						&parameters.modules[i].filename[0], 32);
 
 				parameters.modules[i].addr = tmp_addr;
 				parameters.modules[i].size = tmp_size;
-				strncpy(&(parameters.modules[i].filename[0]), &tmp_filename[0], 32);
+				strncpy(&parameters.modules[i].filename[0], &tmp_filename[0],
+						32);
 			}
 		}
 	}

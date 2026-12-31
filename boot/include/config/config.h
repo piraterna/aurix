@@ -25,17 +25,12 @@
 
 #include <stdint.h>
 
-enum { UI_TEXT = 0, UI_MODERN = 1 };
+#define MAX_BOOT_ENTRIES 16
+#define MAX_BOOT_MODULES 16
 
-struct axboot_cfg {
-	// overridable stuff
-	int default_entry;
-	int timeout;
-	int ui_mode;
-
-	int entry_count;
-	char *bootlog_filename;
-	char *modules[];
+enum {
+	UI_TEXT = 0,
+	UI_MODERN = 1
 };
 
 struct axboot_entry {
@@ -43,6 +38,18 @@ struct axboot_entry {
 	char *description;
 	char *image_path;
 	int protocol;
+};
+
+struct axboot_cfg {
+	int default_entry;
+	int timeout;
+	int ui_mode;
+
+	int entry_count;
+	struct axboot_entry entries[MAX_BOOT_ENTRIES];
+
+	char *bootlog_filename;
+	char *modules[MAX_BOOT_MODULES];
 };
 
 void config_init(void);

@@ -182,12 +182,13 @@ size_t sfs_read(char *filename, char **buffer, size_t *size,
 		return 0;
 	}
 
-	*buffer = (char *)mem_alloc(len * sizeof(char));
+	*buffer = (char *)mem_alloc((len + 1) * sizeof(char));
 	if (!*buffer) {
 		debug("sfs_read(): Failed to allocate memory for output buffer!\n");
 		file->Close(file);
 		return 0;
 	}
+	(*buffer)[len] = '\0';
 
 	while (total_read < len) {
 		EFI_UINTN to_read = (EFI_UINTN)(len - total_read);
