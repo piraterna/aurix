@@ -146,12 +146,12 @@ ifneq ($(BUILD_TYPE),debug)
 	@$(KERNEL_OBJCOPY) --strip-debug --strip-unneeded $@
 endif
 
-$(BUILD_DIR)/kernel/%.c.o: %.c Makefile | deps
+$(BUILD_DIR)/kernel/%.c.o: %.c Makefile include/config.h | deps
 	@mkdir -p $(@D)
 	@printf "  CC\t$<\n"
 	@$(KERNEL_CC) $(KERNEL_CFLAGS) -c $< -o $@
 
-$(BUILD_DIR)/kernel/arch/%.c.o: arch/$(ARCH)/%.c Makefile | deps
+$(BUILD_DIR)/kernel/arch/%.c.o: arch/$(ARCH)/%.c Makefile include/config.h | deps
 	@mkdir -p $(@D)
 	@printf "  CC\t$<\n"
 	@$(KERNEL_CC) $(KERNEL_CFLAGS) -c $< -o $@
@@ -166,7 +166,7 @@ $(BUILD_DIR)/kernel/arch/%.asm.o: arch/$(ARCH)/%.asm Makefile | deps
 	@printf "  NASM\t$<\n"
 	@$(KERNEL_NASM) $(KERNEL_NASMFLAGS) $< -o $@
 
-$(BUILD_DIR)/kernel/platform/%.c.o: platform/$(PLATFORM)/%.c Makefile | deps
+$(BUILD_DIR)/kernel/platform/%.c.o: platform/$(PLATFORM)/%.c Makefile include/config.h | deps
 	@mkdir -p $(@D)
 	@printf "  CC\t$<\n"
 	@$(KERNEL_CC) $(KERNEL_CFLAGS) -c $< -o $@
