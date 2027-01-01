@@ -42,6 +42,8 @@ typedef struct {
 } x86_64_syscall_frame_t;
 
 void x86_64_syscall_init(void);
-int64_t x86_64_syscall_dispatch(x86_64_syscall_frame_t *frame);
+int64_t x86_64_syscall_dispatch(uint64_t id, uint64_t a1, uint64_t a2,
+								uint64_t a3, uint64_t a4, uint64_t a5,
+								uint64_t a6);
 
 #endif /* _ARCH_CPU_SYSCALL_H */

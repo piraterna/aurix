@@ -3,6 +3,7 @@
 %include "arch/asm/macros.inc"
 
 [extern isr_common_handler]
+[extern scheduler_irq_preempt]
 isr_handler_stub:
 	pushaq
 
@@ -21,7 +22,10 @@ isr_handler_stub:
 	push rax
 
 	cld
+	mov rdi, rsp
 	call isr_common_handler
+	mov rdi, rsp
+	call scheduler_irq_preempt
 
 	add rsp, 0x30
 	popaq

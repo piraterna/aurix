@@ -27,20 +27,27 @@
 #include <sys/spinlock.h>
 
 #include <debug/log.h>
-#include <debug/uart.h>
 
 #include <acpi/acpi.h>
 #include <smbios/smbios.h>
 
 #include <mm/pmm.h>
 #include <mm/heap.h>
+#include <sys/process.h>
+#include <sys/scheduler.h>
+#include <sys/module.h>
+#include <sys/device.h>
+#include <sys/pci.h>
+#include <debug/uart.h>
 
 #include <platform/time/pit.h>
 #include <platform/time/time.h>
+#include <platform/devices.h>
 
 #include <aurix.h>
 #ifdef CONFIG_COMPILE_TESTS
 #include <test/test.h>
+void scheduler_userspace_test(void);
 #endif
 
 struct aurix_parameters *boot_params = NULL;
@@ -167,6 +174,15 @@ void _start(struct aurix_parameters *params)
 
 	platform_timekeeper_init();
 
+	process_manager_init();
+	scheduler_init();
+	apic_timer_init(100);
+	device_manager_init();
+	platform_devices_init();
+	if (pci_init() < 0)
+		warn("PCI initialization failed\n");
+	module_manager_init();
+
 	// we don't need it now
 	pmm_reclaim_bootparms();
 
@@ -174,19 +190,16 @@ void _start(struct aurix_parameters *params)
 	kernel_tests_run();
 #endif
 
+	// Keep module init threads out of the scheduler tests.
+	module_manager_load_boot_modules();
+
 	uint64_t ms = get_ms();
 	success("Kernel boot complete in %u.%03u seconds\n",
 			(uint32_t)(ms / 1000ull), (uint32_t)(ms % 1000ull));
 	success("Running at %d cores on an %s\n", cpu_count,
 			cpu_get_current()->name_ext);
 
-	for (;;) {
-#ifdef __x86_64__
-		__asm__ volatile("hlt");
-#elif __aarch64__
-		__asm__ volatile("wfe");
-#endif
-	}
+	scheduler_idle_loop();
 
 	UNREACHABLE();
 }

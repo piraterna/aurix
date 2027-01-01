@@ -137,7 +137,7 @@ QEMU_CPU ?= $(if $(filter tcg%,$(QEMU_ACCEL)),max,host)
 QEMU_SMP ?= 4
 QEMU_DEBUG ?= 1
 
-QEMU_FLAGS := -m 2G -smp $(QEMU_SMP) -rtc base=localtime $(QEMU_ACCEL)
+QEMU_FLAGS := -m 2G -smp $(QEMU_SMP) -rtc base=localtime $(QEMU_ACCEL) -no-reboot
 
 ifeq ($(QEMU_ACCELL),none)
 QEMU_ACCEL :=
@@ -153,7 +153,8 @@ else
 QEMU_FLAGS += -serial none
 endif
 
-QEMU_FLAGS += -device VGA -device qemu-xhci -device usb-kbd -device usb-mouse
+# Keep keyboard input on QEMU's default PS/2 device for i8042 testing.
+QEMU_FLAGS += -device VGA -device qemu-xhci -device usb-mouse
 
 # QEMU Audio support (macos only)
 #QEMU_FLAGS += -audiodev coreaudio,id=coreaudio0 -device ich9-intel-hda -device hda-output,audiodev=coreaudio0
@@ -236,7 +237,7 @@ ifeq ($(NOUEFI),n)
 endif
 endif
 	@$(MAKE) -C kernel install
-#	@$(MAKE) -C $(MODULE_DIR) install
+	@$(MAKE) -C $(MODULE_DIR) install
 	@$(MAKE) -C libc install
 
 .PHONY: livecd

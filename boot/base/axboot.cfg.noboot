@@ -1,7 +1,7 @@
 ;; please leave this here, the parser breaks without it
 
 default = 0
-timeout = 5
+timeout = 0
 ui = text
 
 [AurixOS]

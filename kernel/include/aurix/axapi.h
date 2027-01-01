@@ -22,11 +22,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
-
-struct chrdev_ops;
-struct device;
-struct driver;
-struct fileio;
+#include <aurix/hardware.h>
 
 struct axapi_export {
 	const char *name;
@@ -41,16 +37,7 @@ struct axapi_import {
 #ifdef __KERNEL__
 #define AXAPI_SYM(ret, name, args) ret name args;
 #else
-#ifdef AXAPI_DEFINE
-#define AXAPI_SYM(ret, name, args)                                             \
-	ret(*name) args = 0;                                                       \
-	__attribute__((section(".axapi.imports"),                                  \
-				   used)) static struct axapi_import __axapi_import_##name = { \
-		#name, (uintptr_t *)&name                                              \
-	};
-#else
 #define AXAPI_SYM(ret, name, args) extern ret(*name) args;
-#endif
 #endif
 
 #include <aurix/axapi_defs.inc>

@@ -23,17 +23,21 @@
 #ifndef _ARCH_CPU_IRQ_H
 #define _ARCH_CPU_IRQ_H
 
+#include <aurix/hardware.h>
+#include <stdbool.h>
 #include <stdint.h>
 
-typedef void (*irq_callback)(void *);
+typedef aurix_irq_handler_t irq_callback;
 
 struct irq_handler {
 	void *ctx;
 	irq_callback callback;
+	struct irq_handler *next;
 };
 
-void irq_install(uint8_t vec, irq_callback callback, void *ctx);
-void irq_uninstall(uint8_t vec);
+bool irq_install(uint8_t irq, irq_callback callback, void *ctx);
+bool irq_remove(uint8_t irq, irq_callback callback, void *ctx);
+bool irq_uninstall(uint8_t irq);
 
 void irq_dispatch(uint8_t irq);
 

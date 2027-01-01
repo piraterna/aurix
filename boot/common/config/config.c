@@ -61,9 +61,7 @@ struct axboot_cfg failover_cfg = {
 		.protocol = PROTO_AURIX
 	},
 	.modules = {
-		"\\System\\support\\serial16550.sys",
-		"\\System\\support\\i8042_ps2.sys",
-		"\\System\\support\\pci.sys"
+		"\\System\\support\\i8042_ps2.sys"
 	}
 };
 
@@ -253,10 +251,9 @@ void config_init(void)
 
 	if (open == 0) {
 		debug(
-			"config_init(): Couldn't open a configuration file! Entering console...\n");
-		// console();
-		while (1)
-			;
+			"config_init(): Couldn't open a configuration file! Using failover config...\n");
+		cfg = &failover_cfg;
+		return;
 	}
 
 	config_parse(config_buf, config_len);

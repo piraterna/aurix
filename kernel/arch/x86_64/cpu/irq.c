@@ -1,5 +1,5 @@
 /*********************************************************************************/
-/* Module Name:  irq.h */
+/* Module Name:  irq.c */
 /* Project:      AurixOS */
 /*                                                                               */
 /* Copyright (c) 2024-2026 Jozef Nagy */
@@ -7,76 +7,148 @@
 /* This source is subject to the MIT License. */
 /* See License.txt in the root of this repository. */
 /* All other rights reserved. */
-/*                                                                               */
-/* THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR */
-/* IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, */
-/* FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
- */
-/* AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER */
-/* LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
- */
-/* OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
- */
-/* SOFTWARE. */
 /*********************************************************************************/
 
 #include <arch/apic/apic.h>
-#include <arch/cpu/idt.h>
-#include <arch/cpu/irq.h>
 #include <arch/cpu/cpu.h>
+#include <arch/cpu/irq.h>
 #include <aurix.h>
-#include <stddef.h>
+#include <mm/heap.h>
 
-// this probably isn't the best way to do it... beats me
-struct irq_handler irq_handlers[224] = { 0 };
+#include <stdbool.h>
+#include <stdint.h>
 
-void irq_install(uint8_t irq, irq_callback callback, void *ctx)
+#define IRQ_LINE_COUNT 16
+
+static struct irq_handler *irq_handlers[IRQ_LINE_COUNT];
+static uint32_t irq_active_handlers[IRQ_LINE_COUNT];
+static spinlock_t irq_handler_lock;
+
+static uint8_t irq_destination(void)
 {
-	if (irq > 16) {
-		warn("Tried to install an IRQ handler for IRQ#%u.\n", irq);
-		return;
-	}
-
-	struct irq_handler *h = &irq_handlers[irq];
-	if (h->callback) {
-		warn("Overwriting IRQ callback 0x%llx for IRQ%u with 0x%llx.\n",
-			 h->callback, irq, callback);
-	}
-
-	h->callback = callback;
-	h->ctx = ctx;
-
-	if (irq == 0)
-		ioapic_write_red(irq, 0x20 + irq, 0, 0, 0, 0xFF);
-	else
-		ioapic_write_red(irq, 0x20 + irq, 0, 0, 0,
-						 (uint8_t)(1u << cpu_get_current()->id));
-
-	debug("Installed IRQ handler 0x%llx for IRQ%u.\n", callback, irq);
+	uint8_t cpu_id = cpu_get_current()->id;
+	return cpu_id < 8 ? (uint8_t)(1U << cpu_id) : 0xFF;
 }
 
-void irq_uninstall(uint8_t irq)
+bool irq_install(uint8_t irq, irq_callback callback, void *ctx)
 {
-	if (irq > 16) {
-		warn("Tried to uninstall an IRQ handler for IRQ#%u.\n", irq);
-		return;
+	if (irq >= IRQ_LINE_COUNT || !callback)
+		return false;
+
+	struct irq_handler *handler =
+		(struct irq_handler *)kmalloc(sizeof(*handler));
+	if (!handler)
+		return false;
+	handler->ctx = ctx;
+	handler->callback = callback;
+	handler->next = NULL;
+
+	spinlock_acquire(&irq_handler_lock);
+	struct irq_handler *head =
+		__atomic_load_n(&irq_handlers[irq], __ATOMIC_ACQUIRE);
+	for (struct irq_handler *entry = head; entry;
+		 entry = __atomic_load_n(&entry->next, __ATOMIC_ACQUIRE)) {
+		if (entry->callback == callback && entry->ctx == ctx) {
+			spinlock_release(&irq_handler_lock);
+			kfree(handler);
+			return false;
+		}
 	}
 
-	struct irq_handler *h = &irq_handlers[irq];
+	if (head) {
+		struct irq_handler *tail = head;
+		while (__atomic_load_n(&tail->next, __ATOMIC_ACQUIRE))
+			tail = __atomic_load_n(&tail->next, __ATOMIC_ACQUIRE);
+		__atomic_store_n(&tail->next, handler, __ATOMIC_RELEASE);
+	} else {
+		__atomic_store_n(&irq_handlers[irq], handler, __ATOMIC_RELEASE);
+		if (!ioapic_write_red(irq, 0x20 + irq, IOAPIC_FIXED, 0, 0,
+							  irq_destination(), false)) {
+			__atomic_store_n(&irq_handlers[irq], NULL, __ATOMIC_RELEASE);
+			spinlock_release(&irq_handler_lock);
+			kfree(handler);
+			return false;
+		}
+	}
+	spinlock_release(&irq_handler_lock);
+	debug("Installed IRQ handler %p for IRQ%u\n", callback, irq);
+	return true;
+}
 
-	h->callback = NULL;
-	h->ctx = NULL;
+bool irq_remove(uint8_t irq, irq_callback callback, void *ctx)
+{
+	/* Removal waits for in-flight callbacks; call only from thread context. */
+	if (irq >= IRQ_LINE_COUNT || !callback)
+		return false;
 
-	debug("Uninstalled IRQ handler for IRQ#%u.\n", irq);
+	spinlock_acquire(&irq_handler_lock);
+	struct irq_handler *previous = NULL;
+	struct irq_handler *handler =
+		__atomic_load_n(&irq_handlers[irq], __ATOMIC_ACQUIRE);
+	while (handler &&
+		   (handler->callback != callback || handler->ctx != ctx)) {
+		previous = handler;
+		handler = __atomic_load_n(&handler->next, __ATOMIC_ACQUIRE);
+	}
+	if (!handler) {
+		spinlock_release(&irq_handler_lock);
+		return false;
+	}
+
+	struct irq_handler *next =
+		__atomic_load_n(&handler->next, __ATOMIC_ACQUIRE);
+	if (!previous && !next &&
+		!ioapic_write_red(irq, 0x20 + irq, IOAPIC_FIXED, 0, 0,
+						  irq_destination(), true)) {
+		spinlock_release(&irq_handler_lock);
+		return false;
+	}
+	if (previous)
+		__atomic_store_n(&previous->next, next, __ATOMIC_RELEASE);
+	else
+		__atomic_store_n(&irq_handlers[irq], next, __ATOMIC_RELEASE);
+	spinlock_release(&irq_handler_lock);
+
+	while (__atomic_load_n(&irq_active_handlers[irq], __ATOMIC_ACQUIRE) != 0)
+		__asm__ volatile("pause" ::: "memory");
+	kfree(handler);
+	return true;
+}
+
+bool irq_uninstall(uint8_t irq)
+{
+	if (irq >= IRQ_LINE_COUNT)
+		return false;
+
+	for (;;) {
+		spinlock_acquire(&irq_handler_lock);
+		struct irq_handler *handler =
+			__atomic_load_n(&irq_handlers[irq], __ATOMIC_ACQUIRE);
+		irq_callback callback = handler ? handler->callback : NULL;
+		void *ctx = handler ? handler->ctx : NULL;
+		spinlock_release(&irq_handler_lock);
+		if (!handler)
+			return true;
+		if (!irq_remove(irq, callback, ctx))
+			return false;
+	}
 }
 
 void irq_dispatch(uint8_t irq)
 {
-	struct irq_handler *h = &irq_handlers[irq];
-	if (!h->callback) {
-		debug("Unhandled IRQ#%u.\n", irq);
+	if (irq >= IRQ_LINE_COUNT) {
+		debug("Unhandled IRQ%u\n", irq);
 		return;
 	}
 
-	h->callback(h->ctx);
+	__atomic_add_fetch(&irq_active_handlers[irq], 1, __ATOMIC_ACQUIRE);
+	struct irq_handler *handler =
+		__atomic_load_n(&irq_handlers[irq], __ATOMIC_ACQUIRE);
+	if (!handler)
+		debug("Unhandled IRQ%u\n", irq);
+	while (handler) {
+		handler->callback(handler->ctx);
+		handler = __atomic_load_n(&handler->next, __ATOMIC_ACQUIRE);
+	}
+	__atomic_sub_fetch(&irq_active_handlers[irq], 1, __ATOMIC_RELEASE);
 }

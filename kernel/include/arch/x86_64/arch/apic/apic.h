@@ -23,9 +23,17 @@
 #ifndef _ARCH_APIC_APIC_H
 #define _ARCH_APIC_APIC_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #define APIC_BASE_MSR 0x1b
+#define APIC_TIMER_VECTOR 0xef
+#define APIC_TIMER_INITIAL_COUNT 0x380
+#define APIC_TIMER_CURRENT_COUNT 0x390
+#define APIC_TIMER_DIVIDE 0x3e0
+#define APIC_TIMER_LVT 0x320
+#define APIC_TIMER_PERIODIC (1U << 17)
+#define APIC_TIMER_MASKED (1U << 16)
 
 enum apic_regs {
 	APIC_ID = 0x20,
@@ -99,8 +107,14 @@ void lapic_write(uint16_t reg, uint32_t val);
 
 void apic_init();
 void apic_cpu_init(uint8_t cpu_id);
+void apic_timer_init(uint32_t hz);
+void apic_timer_calibrate(uint32_t hz);
+void apic_timer_arm_ns(uint64_t ns);
+void apic_timer_stop(void);
+void apic_timer_handler(void);
 
-void ioapic_write_red(uint32_t gsi, uint8_t vec, uint8_t delivery_mode,
-					  uint8_t polarity, uint8_t trigger_mode, uint8_t lapic_id);
+bool ioapic_write_red(uint32_t irq, uint8_t vec, uint8_t delivery_mode,
+					  uint8_t polarity, uint8_t trigger_mode,
+					  uint8_t lapic_id, bool masked);
 
 #endif /* _ARCH_APIC_APIC_H */

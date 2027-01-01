@@ -125,39 +125,31 @@ uint8_t time_get_weekday()
 	return tk.get_weekday();
 }
 
-uint64_t get_ms(void)
+uint64_t get_ns(void)
 {
 #if defined(__x86_64__)
-	static uint64_t hpet_base_ns = 0;
-	static int hpet_base_set = 0;
-
 	uint64_t hpet_ns = hpet_get_ns();
-	if (hpet_ns) {
-		if (!hpet_base_set) {
-			uint64_t cur_ms = 0;
-			if (pit_is_initialized()) {
-				uint16_t hz = pit_get_hz();
-				if (hz)
-					cur_ms = (pit_get_ticks() * 1000ull) / (uint64_t)hz;
-			}
-			uint64_t cur_ns = cur_ms * 1000000ull;
-			hpet_base_ns = (hpet_ns > cur_ns) ? (hpet_ns - cur_ns) : hpet_ns;
-			hpet_base_set = 1;
-		}
-		return (hpet_ns - hpet_base_ns) / 1000000ull;
-	}
+	if (hpet_ns)
+		return hpet_ns;
 
 	if (pit_is_initialized()) {
 		uint16_t hz = pit_get_hz();
 		if (!hz)
 			return 0;
-		return (pit_get_ticks() * 1000ull) / (uint64_t)hz;
+		uint64_t ticks = pit_get_ticks();
+		return (ticks / hz) * 1000000000ull +
+			   ((ticks % hz) * 1000000000ull) / hz;
 	}
 
 	return 0;
 #else
 	return 0;
 #endif
+}
+
+uint64_t get_ms(void)
+{
+	return get_ns() / 1000000ull;
 }
 
 void sleep_ms(uint64_t ms)

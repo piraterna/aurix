@@ -20,6 +20,16 @@ AXAPI_SYM(uint32_t, ax_indw, (uint16_t port))
 AXAPI_SYM(void, ax_outdw, (uint16_t port, uint32_t val))
 AXAPI_SYM(void, ax_io_wait, (void))
 
+AXAPI_SYM(int, ax_mmio_map, (uint64_t physical_address, size_t size, void **mapping_out))
+AXAPI_SYM(int, ax_mmio_unmap, (void *mapping))
+
+AXAPI_SYM(int, ax_irq_register, (uint8_t irq, aurix_irq_handler_t handler, void *context))
+AXAPI_SYM(int, ax_irq_unregister, (uint8_t irq, aurix_irq_handler_t handler, void *context))
+
+AXAPI_SYM(int, ax_pci_config_read, (uint8_t bus, uint8_t device, uint8_t function, uint16_t offset, uint8_t width, uint32_t *value_out))
+AXAPI_SYM(int, ax_pci_config_write, (uint8_t bus, uint8_t device, uint8_t function, uint16_t offset, uint8_t width, uint32_t value))
+AXAPI_SYM(int, ax_pci_enumerate, (aurix_pci_enumerate_callback callback, void *context))
+
 AXAPI_SYM(int, device_register, (struct device * dev))
 AXAPI_SYM(int, driver_register, (struct driver * drv))
 AXAPI_SYM(int, driver_bind_all, (void))

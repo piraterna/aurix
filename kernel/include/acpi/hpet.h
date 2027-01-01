@@ -61,5 +61,6 @@ int hpet_is_initialized(void);
 void hpet_msleep(uint64_t ms);
 void hpet_usleep(uint64_t us);
 void hpet_nsleep(uint64_t ns);
+uint64_t hpet_get_ns(void);
 
 #endif /* _ACPI_HPET_H */

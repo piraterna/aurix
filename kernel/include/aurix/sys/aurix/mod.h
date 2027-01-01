@@ -43,18 +43,12 @@ struct axmod_info {
 #define MOD_COLOR "\x1b[38;2;100;100;100m"
 #define MOD_RESET "\x1b[0m"
 
-#ifndef MOD_LOG_SERIAL
-#define MOD_LOG_SERIAL 1
-#endif
-
-#if MOD_LOG_SERIAL
-#define __MOD_PRINTF serial_kprintf
-#else
+#ifndef __MOD_PRINTF
 #define __MOD_PRINTF kprintf
 #endif
 
 #define mod_log(fmt, ...)                                          \
-	__MOD_PRINTF(MOD_COLOR __AX_XSTR(MOD_NAME) ": " fmt MOD_RESET, \
+	kprintf(MOD_COLOR __AX_XSTR(MOD_NAME) ": " fmt MOD_RESET, \
 				 ##__VA_ARGS__)
 
 #endif /* __SYS_AURIX_MOD_H */

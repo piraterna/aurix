@@ -63,7 +63,7 @@ struct aurix_framebuffer {
 
 struct aurix_module {
 	char filename[32];
-	uint8_t *addr;
+	uint8_t *addr; /* physical until the kernel installs its HHDM */
 	size_t size;
 };
 
@@ -88,7 +88,7 @@ struct aurix_parameters {
 	uintptr_t smbios_addr;
 
 	// initram
-	struct aurix_module *modules;
+	struct aurix_module *modules; /* physical until the kernel installs its HHDM */
 	uint32_t module_count;
 
 	// FRAMEBUFFER

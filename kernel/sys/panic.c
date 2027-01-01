@@ -24,6 +24,7 @@
 #include <cpu/trace.h>
 #include <mm/vmm.h>
 #include <util/kprintf.h>
+#include <debug/uart.h>
 #include <nanoprintf.h>
 
 #include <stdbool.h>
@@ -51,6 +52,15 @@ extern struct cpu cpuinfo[];
 extern size_t cpu_count;
 
 static atomic_bool panicking = ATOMIC_VAR_INIT(false);
+
+static void panic_serial_hex(const char *label, uint64_t value)
+{
+	static const char digits[] = "0123456789abcdef";
+	serial_sendstr(label);
+	for (int shift = 60; shift >= 0; shift -= 4)
+		serial_send(digits[(value >> shift) & 0xf]);
+	serial_sendstr("\n");
+}
 
 static void panic_stop_other_cpus(uint8_t this_cpu)
 {
@@ -119,6 +129,20 @@ void kpanic_nohalt(const struct interrupt_frame *frame, const char *reason)
 {
 	cpu_disable_interrupts();
 	_log_force_unlock();
+	serial_sendstr("\nDIRECT PANIC: ");
+	serial_sendstr(reason ? reason : "panic");
+	serial_sendstr("\n");
+	if (frame) {
+		panic_serial_hex("cr2=", frame->cr2);
+		panic_serial_hex("cr3=", frame->cr3);
+		panic_serial_hex("rip=", frame->rip);
+		panic_serial_hex("rsp=", frame->rsp);
+		panic_serial_hex("rax=", frame->rax);
+		panic_serial_hex("rbx=", frame->rbx);
+		panic_serial_hex("rbp=", frame->rbp);
+		panic_serial_hex("rdi=", frame->rdi);
+		panic_serial_hex("rsi=", frame->rsi);
+	}
 
 	if (atomic_exchange(&panicking, true)) {
 		kprintf("\n" KPANIC_RED_BG " KERNEL PANIC " KPANIC_RESET " %s\n",

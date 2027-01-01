@@ -106,7 +106,7 @@ Alternatively, you can boot AurixOS on a physical machine by running `dd if=rele
 
 ## Developer Docs
 
-- Drivers and modules: [docs/kernel/DRIVERS_AND_MODULES.md](docs/kernel/DRIVERS_AND_MODULES.md)
+- Drivers and modules: [docs/kernel-api.md](docs/kernel-api.md) and the [kernel API reference](docs/kernel-api-reference.md)
 
 ## Userland credits
 

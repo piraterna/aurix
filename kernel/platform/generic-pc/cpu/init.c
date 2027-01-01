@@ -61,52 +61,25 @@ static void cpu_enable_avx(void)
 	uint32_t eax, ebx, ecx, edx;
 	struct cpuid *info = &(cpu_get_current()->cpuid);
 
-	if (!info->ecx_bits.avx) {
+	if (!info->ecx_bits.xsave || !info->ecx_bits.avx) {
 		return;
 	}
+
+	cpuid(0x0d, 2, &eax, &ebx, &ecx, &edx);
+	if (ebx > 4096 || eax > 4096 - ebx)
+		return;
 
 	uint64_t cr4 = read_cr4();
 	cr4 |= (1ULL << 18); // OSXSAVE
 	write_cr4(cr4);
 
-	__asm__ volatile("pushq %%rax\n"
-					 "pushq %%rcx\n"
-					 "pushq %%rdx\n"
-					 "xorq %%rcx, %%rcx\n"
-					 "xgetbv\n"
-					 "orl $7, %%eax\n"
-					 "xsetbv\n"
-					 "popq %%rdx\n"
-					 "popq %%rcx\n"
-					 "popq %%rax" ::: "memory");
-
-	// AVX-512
-	if (!info->ecx_bits.rdrand) {
-        return;
-    }
-
-	cpuid(0x07, 0x00, &eax, &ebx, &ecx, &edx);
-    if (!(ebx & (1 << 16))) {
-        return;
-    }
-
-    cpuid(0x0d, 0, &eax, &ebx, &ecx, &edx);
-    if ((eax & 0xE0) != 0xE0) {
-        return;
-    }
-
-	__asm__ volatile("pushq %%rax\n"
-					 "pushq %%rcx\n"
-					 "pushq %%rdx\n"
-					 "xorq %%rcx, %%rcx\n"
-					 "xgetbv\n"
-					 "orl $224, %%eax\n" // 0b11100000 - opmask, ZMM_Hi256, Hi16_ZMM
-					 "mov $0, %%ecx\n"
-					 "movl $0, %%edx\n"
-					 "xsetbv\n"
-					 "popq %%rdx\n"
-					 "popq %%rcx\n"
-					 "popq %%rax" ::: "memory");
+	uint32_t xcr0_low = 7;
+	uint32_t xcr0_high = 0;
+	__asm__ volatile("xorl %%ecx, %%ecx\n\t"
+					 "xsetbv"
+					 :
+					 : "a"(xcr0_low), "d"(xcr0_high)
+					 : "rcx", "memory");
 }
 
 int cpu_early_init()
@@ -174,6 +147,7 @@ void cpu_init()
 	// enable CPU features
 	cpu_enable_sse();
 	cpu_enable_avx();
+	x86_64_syscall_init();
 }
 
 struct cpu *cpu_get_current()

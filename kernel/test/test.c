@@ -28,6 +28,9 @@
 void pmm_tests_run(void);
 void vmm_tests_run(void);
 void heap_tests_run(void);
+void process_tests_run(void);
+void scheduler_tests_run(void);
+void device_tests_run(void);
 
 void test_run(const char *name, test_fn_t fn)
 {
@@ -45,6 +48,9 @@ void kernel_tests_run(void)
 	pmm_tests_run();
 	vmm_tests_run();
 	heap_tests_run();
+	device_tests_run();
+	process_tests_run();
+	scheduler_tests_run();
 }
 
 #endif

@@ -20,6 +20,7 @@
 #include <arch/cpu/cpu.h>
 #include <debug/uart.h>
 #include <sys/spinlock.h>
+#include <arch/sys/irqlock.h>
 
 #include <stddef.h>
 #include <stdint.h>
@@ -29,7 +30,7 @@ typedef struct {
 	const char *name;
 	uint16_t base;
 	uint8_t present;
-	spinlock_t lock;
+	irqlock_t lock;
 } uart_port_t;
 
 static uart_port_t uart_ports[] = {
@@ -41,7 +42,7 @@ static uart_port_t uart_ports[] = {
 
 #define UART_PORT_COUNT (sizeof(uart_ports) / sizeof(uart_ports[0]))
 
-static spinlock_t uart_write_lock;
+static irqlock_t uart_write_lock;
 
 static uint8_t uart_is_tx_empty(uint16_t base)
 {
@@ -92,12 +93,12 @@ static uart_port_t *uart_find_port(uint16_t base)
 
 void serial_init(void)
 {
-	spinlock_init(&uart_write_lock);
+	irqlock_init(&uart_write_lock);
 
 	for (size_t i = 0; i < UART_PORT_COUNT; ++i) {
 		uint16_t base = uart_ports[i].base;
 
-		spinlock_init(&uart_ports[i].lock);
+		irqlock_init(&uart_ports[i].lock);
 
 		if (!uart_detect(base)) {
 			uart_ports[i].present = 0;
@@ -118,7 +119,7 @@ static void uart_send_one(uint16_t base, char c)
 
 static void uart_sendbuf_locked(uart_port_t *uart, const char *buf, size_t len)
 {
-	spinlock_acquire(&uart->lock);
+	irqlock_acquire(&uart->lock);
 	uint16_t base = uart->base;
 	bool prev_was_cr = false;
 
@@ -129,13 +130,13 @@ static void uart_sendbuf_locked(uart_port_t *uart, const char *buf, size_t len)
 		uart_send_one(base, c);
 		prev_was_cr = (c == '\r');
 	}
-	spinlock_release(&uart->lock);
+	irqlock_release(&uart->lock);
 }
 
 static void uart_sendbuf_fifo(uart_port_t *uart, const char *buf, size_t len)
 {
 	uint16_t base = uart->base;
-	spinlock_acquire(&uart->lock);
+	irqlock_acquire(&uart->lock);
 	bool prev_was_cr = false;
 
 	while (len--) {
@@ -145,12 +146,12 @@ static void uart_sendbuf_fifo(uart_port_t *uart, const char *buf, size_t len)
 		uart_send_one(base, c);
 		prev_was_cr = (c == '\r');
 	}
-	spinlock_release(&uart->lock);
+	irqlock_release(&uart->lock);
 }
 
 static void uart_sendstr_locked(uart_port_t *uart, const char *s)
 {
-	spinlock_acquire(&uart->lock);
+	irqlock_acquire(&uart->lock);
 	bool prev_was_cr = false;
 
 	while (*s != '\0') {
@@ -160,7 +161,7 @@ static void uart_sendstr_locked(uart_port_t *uart, const char *s)
 		uart_send_one(uart->base, c);
 		prev_was_cr = (c == '\r');
 	}
-	spinlock_release(&uart->lock);
+	irqlock_release(&uart->lock);
 }
 
 void serial_sendbuf(const char *buf, size_t len)
@@ -168,7 +169,7 @@ void serial_sendbuf(const char *buf, size_t len)
 	if (!buf || len == 0)
 		return;
 
-	spinlock_acquire(&uart_write_lock);
+	irqlock_acquire(&uart_write_lock);
 
 	for (size_t i = 0; i < UART_PORT_COUNT; ++i) {
 		if (!uart_ports[i].present)
@@ -180,7 +181,7 @@ void serial_sendbuf(const char *buf, size_t len)
 			uart_sendbuf_locked(&uart_ports[i], buf, len);
 	}
 
-	spinlock_release(&uart_write_lock);
+	irqlock_release(&uart_write_lock);
 }
 
 void serial_send(char c)
@@ -193,7 +194,7 @@ void serial_sendstr(const char *s)
 	if (!s)
 		return;
 
-	spinlock_acquire(&uart_write_lock);
+	irqlock_acquire(&uart_write_lock);
 
 	for (size_t i = 0; i < UART_PORT_COUNT; ++i) {
 		if (!uart_ports[i].present)
@@ -202,7 +203,7 @@ void serial_sendstr(const char *s)
 		uart_sendstr_locked(&uart_ports[i], s);
 	}
 
-	spinlock_release(&uart_write_lock);
+	irqlock_release(&uart_write_lock);
 }
 
 void port_sendstr(uint16_t port, const char *s)
@@ -216,7 +217,7 @@ void port_sendstr(uint16_t port, const char *s)
 	if (!uart || !uart->present)
 		return;
 
-	spinlock_acquire(&uart_write_lock);
+	irqlock_acquire(&uart_write_lock);
 	uart_sendstr_locked(uart, s);
-	spinlock_release(&uart_write_lock);
+	irqlock_release(&uart_write_lock);
 }

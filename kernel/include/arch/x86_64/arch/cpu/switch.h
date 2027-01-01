@@ -25,14 +25,12 @@
 
 #include <stdint.h>
 
-struct kthread {
-	uint64_t cr3;
-	uint64_t rsp0;
-	uint64_t rsp;
-	uint64_t fs_base;
-};
-
-extern void switch_task(struct kthread *prev, struct kthread *next);
+struct process_thread;
+void switch_thread_context(struct process_thread *prev,
+						   struct process_thread *next);
+struct thread_context;
+extern void switch_task(struct thread_context *prev,
+						struct thread_context *next);
 extern void fork_trampoline(void);
 
 #endif // _ARCH_CPU_SWITCH_H

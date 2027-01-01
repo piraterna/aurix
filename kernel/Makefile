@@ -28,6 +28,8 @@ KERNEL_FILE := $(BUILD_DIR)/axkrnl
 KERNEL_PRE_FILE := $(BUILD_DIR)/axkrnl.pre
 KERNEL_KSYMS_C := $(BUILD_DIR)/kernel/ksyms_gen.c
 KERNEL_KSYMS_O := $(BUILD_DIR)/kernel/ksyms_gen.c.o
+KERNEL_KERNLIB_CFILES := ../kernlib/kernel_api.c ../kernlib/exports.c
+KERNEL_KERNLIB_OBJ := $(KERNEL_KERNLIB_CFILES:../kernlib/%.c=$(BUILD_DIR)/kernel/kernlib/%.c.o)
 
 INCLUDE_DIRS := include \
 				include/aurix \
@@ -94,12 +96,15 @@ KERNEL_OBJ_BASE := $(KERNEL_CFILES:%.c=$(BUILD_DIR)/kernel/%.c.o) \
 			$(KERNEL_ARCH_ASFILES:arch/$(ARCH)/%.S=$(BUILD_DIR)/kernel/arch/%.S.o) \
 			$(KERNEL_ARCH_NASMFILES:arch/$(ARCH)/%.asm=$(BUILD_DIR)/kernel/arch/%.asm.o) \
 			$(KERNEL_PLATFORM_CFILES:platform/$(PLATFORM)/%.c=$(BUILD_DIR)/kernel/platform/%.c.o) \
-			$(KERNEL_PLATFORM_NASMFILES:platform/$(PLATFORM)/%.asm=$(BUILD_DIR)/kernel/platform/%.asm.o)
+			$(KERNEL_PLATFORM_NASMFILES:platform/$(PLATFORM)/%.asm=$(BUILD_DIR)/kernel/platform/%.asm.o) \
+			$(KERNEL_KERNLIB_OBJ)
 
 KERNEL_OBJ := $(KERNEL_OBJ_BASE) $(KERNEL_KSYMS_O)
 
 -include arch/$(ARCH)/config.mk
--include $(wildcard $(BUILD_DIR)/kernel/*.d)
+-include $(wildcard $(BUILD_DIR)/kernel/*.d \
+	$(BUILD_DIR)/kernel/sys/*.d \
+	$(BUILD_DIR)/kernel/kernlib/*.d)
 
 # a little bit shady, but it works for now
 -include ../.config
@@ -121,7 +126,7 @@ KERNEL_CFILES += $(shell find external/flanterm -name '*.c')
 KERNEL_CFLAGS += -Iexternal/flanterm/src
 endif
 
-$(KERNEL_PRE_FILE): $(KERNEL_OBJ_BASE) 
+$(KERNEL_PRE_FILE): $(KERNEL_OBJ_BASE)
 	@mkdir -p $(@D)
 	@printf "  LD\t$(notdir $@)\n"
 	@$(KERNEL_LD) $(KERNEL_LDFLAGS) $^ -o $@
@@ -136,7 +141,7 @@ $(KERNEL_KSYMS_O): $(KERNEL_KSYMS_C)
 	@printf "  CC\t$(notdir $<)\n"
 	@$(KERNEL_CC) $(KERNEL_CFLAGS) -c $< -o $@
 
-$(KERNEL_FILE): $(KERNEL_OBJ_BASE) $(KERNEL_KSYMS_O)  
+$(KERNEL_FILE): $(KERNEL_OBJ_BASE) $(KERNEL_KSYMS_O)
 	@mkdir -p $(@D)
 	@printf "  LD\t$(notdir $@)\n"
 	@$(KERNEL_LD) $(KERNEL_LDFLAGS) $^ -o $@
@@ -147,6 +152,11 @@ ifneq ($(BUILD_TYPE),debug)
 endif
 
 $(BUILD_DIR)/kernel/%.c.o: %.c Makefile include/config.h | deps
+	@mkdir -p $(@D)
+	@printf "  CC\t$<\n"
+	@$(KERNEL_CC) $(KERNEL_CFLAGS) -c $< -o $@
+
+$(BUILD_DIR)/kernel/kernlib/%.c.o: ../kernlib/%.c Makefile ../kernlib/Makefile
 	@mkdir -p $(@D)
 	@printf "  CC\t$<\n"
 	@$(KERNEL_CC) $(KERNEL_CFLAGS) -c $< -o $@

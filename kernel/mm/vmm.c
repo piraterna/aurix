@@ -339,6 +339,88 @@ void *vallocatp(vctx_t *ctx, size_t pages, uint64_t flags, uint64_t phys)
 	return (void *)(uintptr_t)start;
 }
 
+void *vmap_mmio(vctx_t *ctx, uint64_t phys, size_t size)
+{
+	if (!ctx || size == 0)
+		return NULL;
+
+	uint64_t page_offset = phys & (PAGE_SIZE - 1);
+	if (size > UINT64_MAX - page_offset)
+		return NULL;
+	uint64_t span = size + page_offset;
+	if (span > UINT64_MAX - (PAGE_SIZE - 1))
+		return NULL;
+	uint64_t bytes = ALIGN_UP(span, PAGE_SIZE);
+	uint64_t aligned_phys = ALIGN_DOWN(phys, PAGE_SIZE);
+	uint64_t page_count_u64 = bytes / PAGE_SIZE;
+	if (page_count_u64 > SIZE_MAX ||
+		!physical_range_valid(aligned_phys, (size_t)page_count_u64))
+		return NULL;
+	size_t page_count = (size_t)page_count_u64;
+
+	spinlock_acquire(&ctx->lock);
+	uint64_t start = find_gap(ctx, page_count);
+	vregion_t *region =
+		start ? reserve_locked(ctx, start, page_count, VALLOC_RW | VALLOC_MMIO)
+			  : NULL;
+	if (!region) {
+		spinlock_release(&ctx->lock);
+		return NULL;
+	}
+
+	bool pages_free = true;
+	for (size_t i = 0; i < page_count; i++) {
+		if (vget_flags(ctx->pagemap, start + i * PAGE_SIZE) & VMM_PRESENT) {
+			pages_free = false;
+			break;
+		}
+	}
+	uint64_t map_flags =
+		VMM_PRESENT | VMM_WRITABLE | VMM_NX | VMM_WRITETHROUGH |
+		VMM_CACHE_DISABLE;
+	if (!pages_free ||
+		!map_pages(ctx->pagemap, start, aligned_phys, (size_t)bytes,
+				   map_flags)) {
+		if (pages_free)
+			unmap_pages(ctx->pagemap, start, (size_t)bytes);
+		unlink_region(ctx, region);
+		region_free(region);
+		spinlock_release(&ctx->lock);
+		return NULL;
+	}
+
+	region->phys = aligned_phys;
+	region->map_offset = page_offset;
+	region->owns_phys = false;
+	spinlock_release(&ctx->lock);
+	return (void *)(uintptr_t)(start + page_offset);
+}
+
+bool vunmap_mmio(vctx_t *ctx, void *mapping)
+{
+	if (!ctx || !mapping)
+		return false;
+
+	uint64_t address = (uintptr_t)mapping;
+	spinlock_acquire(&ctx->lock);
+	vregion_t *region = find_region(ctx, address);
+	if (!region || !(region->flags & VALLOC_MMIO) ||
+		address != region->start + region->map_offset) {
+		spinlock_release(&ctx->lock);
+		return false;
+	}
+
+	if (!unmap_pages(ctx->pagemap, region->start,
+					 region->pages * PAGE_SIZE)) {
+		spinlock_release(&ctx->lock);
+		return false;
+	}
+	unlink_region(ctx, region);
+	region_free(region);
+	spinlock_release(&ctx->lock);
+	return true;
+}
+
 void *vadd(vctx_t *ctx, uint64_t vaddr, uint64_t paddr, size_t pages,
 		   uint64_t flags)
 {
@@ -366,6 +448,8 @@ static void free_range_locked(vctx_t *ctx, uint64_t vaddr, size_t pages)
 	vregion_t *region = find_region(ctx, vaddr);
 	if (!region || pages > region->pages ||
 		vaddr < region->start ||
+		((region->flags & VALLOC_MMIO) &&
+		 (vaddr != region->start || pages != region->pages)) ||
 		pages > (region->start + region->pages * PAGE_SIZE - vaddr) /
 					PAGE_SIZE) {
 		return;
@@ -383,6 +467,7 @@ static void free_range_locked(vctx_t *ctx, uint64_t vaddr, size_t pages)
 		tail->pages = old_pages - removed_end;
 		tail->flags = region->flags;
 		tail->phys = region->phys + removed_end * PAGE_SIZE;
+		tail->map_offset = region->map_offset;
 		tail->owns_phys = region->owns_phys;
 	}
 

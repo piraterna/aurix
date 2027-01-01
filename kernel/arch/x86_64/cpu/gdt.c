@@ -28,6 +28,7 @@
 
 static struct gdt_descriptor gdt[CONFIG_CPU_MAX_COUNT][7];
 struct tss gdt_tss[CONFIG_CPU_MAX_COUNT];
+uint64_t syscall_kernel_stacks[CONFIG_CPU_MAX_COUNT];
 
 void gdt_init()
 {
@@ -81,6 +82,7 @@ void gdt_set_kernel_stack(uint64_t rsp0)
 		cpu = 0;
 
 	gdt_tss[cpu].rsp_ring[0] = rsp0;
+	syscall_kernel_stacks[cpu] = rsp0;
 }
 
 void gdt_set_entry(struct gdt_descriptor *entry, uint32_t base, uint32_t limit,

@@ -30,6 +30,8 @@
 #include <lib/string.h>
 #include <mm/pmm.h>
 #include <mm/vmm.h>
+#include <sys/scheduler.h>
+#include <arch/apic/apic.h>
 
 #include <aurix.h>
 
@@ -112,21 +114,28 @@ void idt_set_desc(struct idt_descriptor *desc, uint64_t offset, uint8_t type,
 	desc->reserved = 0;
 }
 
-void isr_common_handler(struct interrupt_frame frame)
+void isr_common_handler(struct interrupt_frame *frame)
 {
-	if (frame.vector < 0x20) {
-		kpanic(&frame, exception_str[frame.vector]);
-	} else if (frame.vector < 0x80) {
-		uint8_t irq = frame.vector - 0x20;
+	if (!frame)
+		return;
+
+	if (frame->vector < 0x20) {
+		kpanic(frame, exception_str[frame->vector]);
+	} else if (frame->vector < 0x80) {
+		uint8_t irq = frame->vector - 0x20;
 		irq_dispatch(irq);
 		apic_send_eoi();
-	} else if (frame.vector == 0xfe) {
+	} else if (frame->vector == APIC_TIMER_VECTOR) {
+		apic_timer_handler();
 		apic_send_eoi();
-	} else if (frame.vector == 0xff) {
+	} else if (frame->vector == 0xfe) {
+		apic_send_eoi();
+		scheduler_reschedule_request();
+	} else if (frame->vector == 0xff) {
 		// shutdown
 		cpu_halt();
 		UNREACHABLE();
 	} else {
-		warn("Unhandled interrupt %u\n", frame.vector);
+		warn("Unhandled interrupt %u\n", frame->vector);
 	}
 }

@@ -212,6 +212,7 @@ struct cpuid {
 struct tcb; // forward declare becuz stupid errors with including sched.h
 struct cpu {
 	uint32_t id;
+	uint64_t kernel_stack;
 
 	struct cpuid cpuid;
 
@@ -346,19 +347,19 @@ static inline void outb(uint16_t port, uint8_t val)
 static inline uint16_t inw(uint16_t port)
 {
 	uint16_t ret;
-	__asm__ volatile("inb %w1, %b0" : "=a"(ret) : "Nd"(port) : "memory");
+	__asm__ volatile("inw %w1, %w0" : "=a"(ret) : "Nd"(port) : "memory");
 	return ret;
 }
 
 static inline void outw(uint16_t port, uint16_t val)
 {
-	__asm__ volatile("outb %b0, %w1" ::"a"(val), "Nd"(port) : "memory");
+	__asm__ volatile("outw %w0, %w1" ::"a"(val), "Nd"(port) : "memory");
 }
 
 static inline uint32_t indw(uint16_t port)
 {
 	uint32_t ret;
-	__asm__ volatile("inb %w1, %b0" : "=a"(ret) : "Nd"(port) : "memory");
+	__asm__ volatile("inl %w1, %0" : "=a"(ret) : "Nd"(port) : "memory");
 	return ret;
 }
 

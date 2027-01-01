@@ -20,6 +20,8 @@
 #include <arch/cpu/irq.h>
 #include <arch/cpu/cpu.h>
 #include <platform/time/pit.h>
+#include <sys/scheduler.h>
+#include <time/time.h>
 #include <aurix.h>
 #include <stdint.h>
 #include <stdbool.h>
@@ -32,6 +34,7 @@ void tick(void *ctx)
 {
 	(void)ctx;
 	pit_ticks++;
+	scheduler_tick(get_ms() * 1000000ULL);
 }
 
 void pit_init(uint16_t freq)

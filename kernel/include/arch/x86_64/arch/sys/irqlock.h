@@ -57,28 +57,32 @@ static inline void irqlock_init(irqlock_t *lock)
 
 static inline void irqlock_acquire(irqlock_t *lock)
 {
-	lock->irq_state = save_if();
+	uint8_t irq_state = save_if();
 	__asm__ volatile("cli");
 
 	while (__atomic_test_and_set(&lock->lock, __ATOMIC_ACQUIRE)) {
 		__asm__ volatile("pause" ::: "memory");
 	}
+	lock->irq_state = irq_state;
 }
 
 static inline void irqlock_release(irqlock_t *lock)
 {
+	uint8_t irq_state = lock->irq_state;
 	__atomic_clear(&lock->lock, __ATOMIC_RELEASE);
-	restore_if(lock->irq_state);
+	restore_if(irq_state);
 }
 
 static inline bool irqlock_try_acquire(irqlock_t *lock)
 {
-	lock->irq_state = save_if();
+	uint8_t irq_state = save_if();
 	__asm__ volatile("cli");
-	if (!__atomic_test_and_set(&lock->lock, __ATOMIC_ACQUIRE))
+	if (!__atomic_test_and_set(&lock->lock, __ATOMIC_ACQUIRE)) {
+		lock->irq_state = irq_state;
 		return true;
+	}
 
-	restore_if(lock->irq_state);
+	restore_if(irq_state);
 	return false;
 }
 

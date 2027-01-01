@@ -18,14 +18,21 @@
 ## SOFTWARE.                                                                     ##
 ###################################################################################
 
+.DEFAULT_GOAL := all
+
 MAKE_TARGETS := all install clean
 MOD_DIRS = $(foreach v,$(wildcard */.),$(if $(findstring .nocomp,$v),,$v))
 
-export BUILD_DIR := $(BUILD_DIR)/kernel/mod
-export MOD_INSTALL_DIR := $(SYSROOT_DIR)/System/support
+BUILD_DIR ?= ../build
+SYSROOT_DIR ?= ../sysroot
+KERNLIB_FILE ?= $(abspath $(BUILD_DIR)/kernlib/libkernlib.a)
+export KERNLIB_FILE
+
+export BUILD_DIR := $(abspath $(BUILD_DIR))/kernel/mod
+export MOD_INSTALL_DIR := $(abspath $(SYSROOT_DIR))/System/support
 
 export MOD_CFLAGS := -Wall -Wextra -ffreestanding -fpic -fpie -fno-stack-protector -I$(abspath ../kernel/include) -I$(abspath ../kernel/include/aurix) # -fno-stack-protector: no TLS for modules
-export MOD_LDFLAGS := -nostdlib -pie
+export MOD_LDFLAGS := -nostdlib -pie --no-dynamic-linker -e 0
 export MOD_DEFINES := __$(ARCH)__
 
 ifeq ($(ARCH),x86_64)
@@ -46,15 +53,23 @@ else
 export MOD_CFLAGS += -O2
 endif
 
-$(MAKE_TARGETS): common/. $(filter-out common/.,$(MOD_DIRS))
+.PHONY: kernlib
+kernlib:
+	@$(MAKE) -C ../kernlib all KERNLIB_FILE=$(KERNLIB_FILE)
 
-# Ensure libaxapi is built before other modules link.
-$(filter-out common/.,$(MOD_DIRS)): common/.
+all install: kernlib $(MOD_DIRS)
+
+clean: $(MOD_DIRS)
+	@$(MAKE) -C ../kernlib clean KERNLIB_FILE=$(KERNLIB_FILE)
 
 $(MOD_DIRS):
 ifeq ($(MAKECMDGOALS),)
 	@printf ">>> Building module '%s'...\n" "$(patsubst %/,%,$(dir $(@)))"
 endif
 	@$(MAKE) -C "$@" $(MAKECMDGOALS)
+
+ifneq ($(filter clean,$(MAKECMDGOALS)),clean)
+$(MOD_DIRS): kernlib
+endif
 
 .PHONY: $(MAKE_TARGETS) $(MOD_DIRS)

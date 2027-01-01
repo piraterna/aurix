@@ -189,6 +189,16 @@ bool aurix_get_memmap(struct aurix_parameters *params, size_t kernel_size,
 			0 :
 			ROUND_DOWN((uintptr_t)params->cmdline - params->hhdm_offset,
 					   PAGE_SIZE);
+	size_t modules_size = 0;
+	uintptr_t modules_addr = 0;
+	if (params->modules && params->module_count) {
+		uintptr_t modules_ptr = (uintptr_t)params->modules;
+		modules_addr = ROUND_DOWN(modules_ptr, PAGE_SIZE);
+		modules_size = ROUND_UP(
+			modules_ptr - modules_addr +
+				sizeof(struct aurix_module) * params->module_count,
+			PAGE_SIZE);
+	}
 
 	for (uint32_t i = 0; i < mmap_entries; i++) {
 		uintptr_t base = params->mmap[i].base;
@@ -217,6 +227,12 @@ bool aurix_get_memmap(struct aurix_parameters *params, size_t kernel_size,
 						   AURIX_MMAP_BOOTLOADER_RECLAIMABLE, &i,
 						   &params->mmap_entries, true);
 		}
+		if (modules_addr != 0 && base <= modules_addr &&
+			base + size >= modules_addr + modules_size) {
+			mmap_add_entry(&params->mmap, modules_addr, modules_size,
+						   AURIX_MMAP_BOOTLOADER_RECLAIMABLE, &i,
+						   &params->mmap_entries, true);
+		}
 
 		// ...and the framebuffer
 		if (base + size <= framebuffer_addr &&
@@ -229,14 +245,15 @@ bool aurix_get_memmap(struct aurix_parameters *params, size_t kernel_size,
 						   false);
 		}
 
-		// change loaded modules to kernel type
+		// Loaded images are copied by the kernel module loader.
 		for (size_t mod = 0; mod < params->module_count; mod++) {
 			uintptr_t mod_addr = ROUND_DOWN((uintptr_t)params->modules[mod].addr, PAGE_SIZE);
 			size_t mod_size = ROUND_UP(((uintptr_t)params->modules[mod].addr - mod_addr) + params->modules[mod].size, PAGE_SIZE);
 
 			if (base <= mod_addr && (base + size) >= (mod_addr + mod_size)) {
 			mmap_add_entry(&params->mmap, mod_addr, mod_size,
-						   AURIX_MMAP_KERNEL, &i, &params->mmap_entries, true);
+						   AURIX_MMAP_BOOTLOADER_RECLAIMABLE, &i,
+						   &params->mmap_entries, true);
 			}
 		}
 	}

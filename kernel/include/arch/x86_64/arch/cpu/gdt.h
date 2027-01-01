@@ -49,6 +49,7 @@ struct tss {
 } __attribute__((packed));
 
 extern struct tss gdt_tss[];
+extern uint64_t syscall_kernel_stacks[];
 
 void gdt_init(void);
 void gdt_set_kernel_stack(uint64_t rsp0);

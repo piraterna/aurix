@@ -157,6 +157,16 @@ bool paging_init(void)
 	unmap_page(NULL, (uintptr_t)NULL);
 
 	boot_params->mmap = (struct aurix_memmap *)PHYS_TO_VIRT(boot_params->mmap);
+	/* Module pointers arrive as physical addresses from the bootloader. */
+	if (boot_params->modules) {
+		struct aurix_module *modules =
+			(struct aurix_module *)PHYS_TO_VIRT(boot_params->modules);
+		boot_params->modules = modules;
+		for (uint32_t i = 0; i < boot_params->module_count; i++)
+			if (modules[i].addr)
+				modules[i].addr =
+					(uint8_t *)PHYS_TO_VIRT(modules[i].addr);
+	}
 	boot_params = (struct aurix_parameters *)PHYS_TO_VIRT(boot_params);
 
 	write_cr3((uint64_t)kernel_pm);
